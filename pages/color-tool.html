@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Color Tool</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+.cprev{width:100px;height:44px;border-radius:var(--radius);border:1px solid var(--border);}
+.sw{width:36px;height:36px;border-radius:8px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;}
+.pr{display:flex;gap:8px;flex-wrap:wrap;}
+</style></head>
+<body><div class="gap">
+<div><h1>🎨 Color Tool</h1><p class="subtitle">Convert HEX ↔ RGB ↔ HSL · Palettes · WCAG Contrast</p></div>
+<div class="row">
+  <input type="color" id="cp" value="#6c63ff" oninput="pick(this.value)" style="width:50px;height:44px;border:none;background:none;cursor:pointer;padding:0">
+  <input type="text" id="hex" placeholder="#6c63ff" oninput="hexIn()" style="width:120px">
+  <div id="prev" class="cprev" style="background:#6c63ff"></div>
+  <button class="btn btn-secondary btn-sm" onclick="cp2('hex')">Copy HEX</button>
+  <button class="btn btn-secondary btn-sm" onclick="cp2('rgb')">Copy RGB</button>
+  <button class="btn btn-secondary btn-sm" onclick="cp2('hsl')">Copy HSL</button>
+</div>
+<div class="row" style="gap:20px;flex-wrap:wrap">
+  <div><label>HEX</label><input type="text" id="ohex" readonly style="width:110px"></div>
+  <div><label>RGB</label><input type="text" id="orgb" readonly style="width:200px"></div>
+  <div><label>HSL</label><input type="text" id="ohsl" readonly style="width:220px"></div>
+  <div><label>CSS Variable</label><input type="text" id="ocss" readonly style="width:210px"></div>
+</div>
+<div><label>Shades (90% → 10% lightness)</label><div id="shades" class="pr"></div></div>
+<div><label>Harmony (Complementary · Triadic · Analogous)</label><div id="harm" class="pr"></div></div>
+<div>
+  <label>WCAG Contrast Checker</label>
+  <div class="row">
+    <input type="text" id="cbg" placeholder="BG e.g. #ffffff" style="width:180px" oninput="contrast()">
+    <input type="text" id="cfg" placeholder="FG e.g. #000000" style="width:180px" oninput="contrast()">
+    <div id="cres" style="font-size:13px;color:var(--muted)">Enter two colors</div>
+  </div>
+</div>
+</div>
+<script>
+function h2r(h){const x=h.replace('#','');return[parseInt(x.slice(0,2),16),parseInt(x.slice(2,4),16),parseInt(x.slice(4,6),16)];}
+function r2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;if(mx===mn)return[0,0,Math.round(l*100)];const d=mx-mn,s=l>.5?d/(2-mx-mn):d/(mx+mn);let h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;return[Math.round(h*60),Math.round(s*100),Math.round(l*100)];}
+function hsl2hex(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l);const f=n=>{const k=(n+h/30)%12;const c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(255*c).toString(16).padStart(2,'0');};return'#'+f(0)+f(8)+f(4);}
+function upd(hex){
+  const[r,g,b]=h2r(hex);const[h,s,l]=r2hsl(r,g,b);
+  document.getElementById('prev').style.background=hex;
+  document.getElementById('ohex').value=hex.toUpperCase();
+  document.getElementById('orgb').value=`rgb(${r}, ${g}, ${b})`;
+  document.getElementById('ohsl').value=`hsl(${h}, ${s}%, ${l}%)`;
+  document.getElementById('ocss').value=`--color: ${hex.toUpperCase()};`;
+  document.getElementById('shades').innerHTML=[90,80,70,60,50,40,30,20,10].map(lv=>{const hx=hsl2hex(h,s,lv);return`<div class="sw" style="background:${hx}" title="${hx}" onclick="pick('${hx}')"></div>`;}).join('');
+  document.getElementById('harm').innerHTML=[[h,s,l],[(h+180)%360,s,l],[(h+120)%360,s,l],[(h+240)%360,s,l],[(h+30)%360,s,l],[(h+330)%360,s,l]].map(([hh,ss,ll])=>{const hx=hsl2hex(hh,ss,ll);return`<div class="sw" style="background:${hx}" title="${hx}" onclick="pick('${hx}')"></div>`;}).join('');
+}
+function pick(hex){document.getElementById('hex').value=hex;upd(hex);document.getElementById('cp').value=hex;}
+function hexIn(){const v=document.getElementById('hex').value.trim();if(/^#?[0-9a-fA-F]{6}$/.test(v)){const h=v.startsWith('#')?v:'#'+v;document.getElementById('cp').value=h;upd(h);}}
+function cp2(t){const m={hex:'ohex',rgb:'orgb',hsl:'ohsl'};navigator.clipboard.writeText(document.getElementById(m[t]).value).then(()=>alert('Copied!'));}
+function rl(r,g,b){const cs=[r,g,b].map(c=>{const s=c/255;return s<=.03928?s/12.92:Math.pow((s+.055)/1.055,2.4)});return.2126*cs[0]+.7152*cs[1]+.0722*cs[2];}
+function contrast(){
+  const bg=document.getElementById('cbg').value.trim(),fg=document.getElementById('cfg').value.trim();
+  if(!bg||!fg)return;
+  try{
+    const[r1,g1,b1]=h2r(bg.startsWith('#')?bg:'#'+bg);const[r2,g2,b2]=h2r(fg.startsWith('#')?fg:'#'+fg);
+    const L1=rl(r1,g1,b1),L2=rl(r2,g2,b2);const ratio=(Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);
+    const w=ratio>=7?'✅ AAA':ratio>=4.5?'✅ AA':ratio>=3?'⚠️ AA Large':'❌ Fail';
+    const bh=bg.startsWith('#')?bg:'#'+bg,fh=fg.startsWith('#')?fg:'#'+fg;
+    document.getElementById('cres').innerHTML=`<b>${ratio.toFixed(2)}:1</b> — ${w} <span style="padding:2px 8px;background:${bh};color:${fh};border-radius:4px;margin-left:6px">Sample</span>`;
+  }catch(e){}
+}
+upd('#6c63ff');
+</script></body></html>

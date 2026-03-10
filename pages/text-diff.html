@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Text Diff</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+.da{padding:2px 10px;font-family:var(--mono);font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all;}
+.add{background:rgba(76,175,128,.15);color:#4caf80;}.del{background:rgba(255,95,95,.15);color:#ff5f5f;}.eq{color:var(--muted);}
+</style></head>
+<body><div class="gap">
+<div><h1>📝 Text Diff Tool</h1><p class="subtitle">Compare two texts line by line using LCS algorithm</p></div>
+<div class="col2">
+  <div style="flex:1"><label>Original Text (A)</label><textarea id="a" style="min-height:200px" oninput="diff()" placeholder="Original text…"></textarea></div>
+  <div style="flex:1"><label>Modified Text (B)</label><textarea id="b" style="min-height:200px" oninput="diff()" placeholder="Modified text…"></textarea></div>
+</div>
+<div class="row">
+  <button class="btn btn-primary btn-sm" onclick="diff()">Compare</button>
+  <button class="btn btn-secondary btn-sm" onclick="swap()">Swap A↔B</button>
+  <span id="st" style="font-size:12px;color:var(--muted)"></span>
+</div>
+<div id="out" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);max-height:440px;overflow-y:auto"></div>
+</div>
+<script>
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function lcs(a,b){
+  const m=a.length,n=b.length,dp=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+  for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  const r=[];let i=0,j=0;
+  while(i<m||j<n){
+    if(i<m&&j<n&&a[i]===b[j]){r.push(['=',a[i]]);i++;j++;}
+    else if(j<n&&(i>=m||dp[i][j+1]>=dp[i+1][j])){r.push(['+',b[j]]);j++;}
+    else{r.push(['-',a[i]]);i++;}
+  }return r;
+}
+function diff(){
+  const a=document.getElementById('a').value.split('\n'),b=document.getElementById('b').value.split('\n');
+  const d=lcs(a,b);let adds=0,dels=0;
+  document.getElementById('out').innerHTML=d.map(([t,l])=>{
+    if(t==='+'){adds++;return`<div class="da add">+ ${esc(l)}</div>`;}
+    if(t==='-'){dels++;return`<div class="da del">- ${esc(l)}</div>`;}
+    return`<div class="da eq">  ${esc(l)}</div>`;
+  }).join('');
+  document.getElementById('st').textContent=`+${adds} added  −${dels} removed`;
+}
+function swap(){const a=document.getElementById('a').value,b=document.getElementById('b').value;document.getElementById('a').value=b;document.getElementById('b').value=a;diff();}
+</script></body></html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Tomcat Log Viewer</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+:root{
+  --info:#4fc3f7;--info-bg:rgba(79,195,247,.07);
+  --lwarn:#ffb74d;--warn-bg:rgba(255,183,77,.08);
+  --error:#ef5350;--error-bg:rgba(239,83,80,.10);
+  --severe:#ff1744;--severe-bg:rgba(255,23,68,.14);
+  --debug:#81c784;--debug-bg:rgba(129,199,132,.07);
+  --config:#ce93d8;--config-bg:rgba(206,147,216,.07);
+}
+.drop-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:26px;text-align:center;color:var(--muted);cursor:pointer;transition:all .2s;margin-bottom:4px;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--info);color:var(--info);background:rgba(79,195,247,.04);}
+.fb{padding:4px 12px;border-radius:4px;border:1px solid transparent;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.5px;}
+.fb[data-level="ALL"]{background:#1f2530;color:#fff;border-color:#3a4556;}
+.fb[data-level="INFO"]{background:var(--info-bg);color:var(--info);border-color:var(--info);}
+.fb[data-level="WARN"]{background:var(--warn-bg);color:var(--lwarn);border-color:var(--lwarn);}
+.fb[data-level="SEVERE"]{background:var(--severe-bg);color:var(--severe);border-color:var(--severe);}
+.fb[data-level="ERROR"]{background:var(--error-bg);color:var(--error);border-color:var(--error);}
+.fb[data-level="DEBUG"]{background:var(--debug-bg);color:var(--debug);border-color:var(--debug);}
+.fb[data-level="CONFIG"]{background:var(--config-bg);color:var(--config);border-color:var(--config);}
+.fb.inactive{opacity:.3;}
+.stats-bar{display:flex;gap:14px;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);flex-wrap:wrap;font-family:var(--mono);font-size:11px;}
+.sdot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+.log-out{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);max-height:480px;overflow-y:auto;}
+.ll{display:flex;align-items:flex-start;gap:10px;padding:4px 10px;border-radius:4px;margin:1px 4px;border-left:3px solid transparent;word-break:break-all;}
+.ll:hover{filter:brightness(1.15);}
+.ll.hidden{display:none;}
+.ll.INFO{background:var(--info-bg);border-color:var(--info);color:var(--info);}
+.ll.WARN{background:var(--warn-bg);border-color:var(--lwarn);color:var(--lwarn);}
+.ll.SEVERE{background:var(--severe-bg);border-color:var(--severe);color:var(--severe);}
+.ll.ERROR{background:var(--error-bg);border-color:var(--error);color:var(--error);}
+.ll.DEBUG{background:var(--debug-bg);border-color:var(--debug);color:var(--debug);}
+.ll.CONFIG{background:var(--config-bg);border-color:var(--config);color:var(--config);}
+.ll.DEFAULT{color:var(--muted);}
+.lbadge{font-size:10px;font-weight:700;padding:1px 6px;border-radius:3px;white-space:nowrap;min-width:52px;text-align:center;letter-spacing:.5px;font-family:var(--mono);}
+.INFO .lbadge{background:var(--info);color:#0d0f12;}.WARN .lbadge{background:var(--lwarn);color:#0d0f12;}
+.SEVERE .lbadge{background:var(--severe);color:#fff;}.ERROR .lbadge{background:var(--error);color:#fff;}
+.DEBUG .lbadge{background:var(--debug);color:#0d0f12;}.CONFIG .lbadge{background:var(--config);color:#0d0f12;}
+.DEFAULT .lbadge{background:#2a3040;color:var(--muted);}
+.lnum{color:var(--muted);font-size:11px;min-width:38px;text-align:right;user-select:none;font-family:var(--mono);}
+.ltxt{flex:1;line-height:1.5;font-family:var(--mono);font-size:12.5px;}
+.lhlt{background:rgba(255,220,50,.3);border-radius:2px;padding:0 2px;}
+.sw{position:relative;flex:1;max-width:220px;}
+.sw input{padding-left:28px;}
+.sw::before{content:"⌕";position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:15px;pointer-events:none;}
+.empty{text-align:center;padding:50px;color:var(--muted);}
+</style></head>
+<body><div class="gap">
+<div><h1>🐱 Tomcat Log Viewer</h1><p class="subtitle">Drop catalina.out or paste logs — auto-colored by level</p></div>
+<div class="drop-zone" id="dz">
+  <p>📂 Drop <strong>catalina.out</strong> or <strong>.log</strong> file here</p>
+  <small>or paste logs below and click Parse</small>
+</div>
+<div>
+  <label>Paste log output:</label>
+  <textarea id="paste" style="min-height:90px" placeholder="Paste Tomcat logs here…&#10;&#10;07-Mar-2026 10:23:01.456 INFO [main] org.apache.catalina.startup.Catalina.start Server startup in [1234] milliseconds&#10;07-Mar-2026 10:23:02.100 SEVERE [main] org.apache.catalina.core.StandardContext Servlet threw exception"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button class="btn btn-primary btn-sm" onclick="parsePaste()">▶ Parse Logs</button>
+    <button class="btn-danger-outline" onclick="clearAll()">✕ Clear</button>
+  </div>
+</div>
+<div class="row" style="flex-wrap:wrap;gap:8px">
+  <div class="sw"><input type="text" id="search" placeholder="Search logs…" oninput="render()"></div>
+  <button class="fb" data-level="ALL"    onclick="tog(this)">ALL</button>
+  <button class="fb" data-level="INFO"   onclick="tog(this)">INFO</button>
+  <button class="fb" data-level="WARN"   onclick="tog(this)">WARN</button>
+  <button class="fb" data-level="SEVERE" onclick="tog(this)">SEVERE</button>
+  <button class="fb" data-level="ERROR"  onclick="tog(this)">ERROR</button>
+  <button class="fb" data-level="DEBUG"  onclick="tog(this)">DEBUG</button>
+  <button class="fb" data-level="CONFIG" onclick="tog(this)">CONFIG</button>
+</div>
+<div class="stats-bar" id="sb" style="display:none">
+  <span class="sdot" style="background:var(--info)"></span><span id="ci">0</span> INFO &nbsp;
+  <span class="sdot" style="background:var(--lwarn)"></span><span id="cw">0</span> WARN &nbsp;
+  <span class="sdot" style="background:var(--severe)"></span><span id="cs">0</span> SEVERE &nbsp;
+  <span class="sdot" style="background:var(--error)"></span><span id="ce">0</span> ERROR &nbsp;
+  <span class="sdot" style="background:var(--debug)"></span><span id="cd">0</span> DEBUG &nbsp;
+  <span class="sdot" style="background:var(--config)"></span><span id="cc">0</span> CONFIG &nbsp;
+  <span style="margin-left:auto;color:var(--muted)"><span id="ct">0</span> total</span>
+</div>
+<div class="log-out" id="lo"><div class="empty">📋 Drop a file or paste logs to get started</div></div>
+</div>
+<script>
+let lines=[],af=new Set(['ALL','INFO','WARN','SEVERE','ERROR','DEBUG','CONFIG']);
+const dz=document.getElementById('dz');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f){const r=new FileReader();r.onload=ev=>parse(ev.target.result);r.readAsText(f);}});
+dz.addEventListener('click',()=>{const i=document.createElement('input');i.type='file';i.accept='.log,.txt,.out';i.onchange=e=>{const r=new FileReader();r.onload=ev=>parse(ev.target.result);r.readAsText(e.target.files[0]);};i.click();});
+function parsePaste(){parse(document.getElementById('paste').value);}
+function lvl(l){const u=l.toUpperCase();if(/\bSEVERE\b/.test(u))return'SEVERE';if(/\bERROR\b/.test(u))return'ERROR';if(/\bWARN(ING)?\b/.test(u))return'WARN';if(/\bINFO\b/.test(u))return'INFO';if(/\bDEBUG\b/.test(u))return'DEBUG';if(/\bCONFIG\b/.test(u))return'CONFIG';return'DEFAULT';}
+function parse(txt){lines=txt.split('\n').filter(l=>l.trim()).map((l,i)=>({n:i+1,t:l,l:lvl(l)}));dz.style.display='none';render();stats();document.getElementById('sb').style.display='flex';}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function eRe(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+function render(){
+  const c=document.getElementById('lo'),q=document.getElementById('search').value.toLowerCase(),all=af.has('ALL');
+  if(!lines.length){c.innerHTML='<div class="empty">📋 No logs loaded.</div>';return;}
+  const fr=document.createDocumentFragment();
+  lines.forEach(({n,t,l})=>{
+    const vis=(all||af.has(l))&&(!q||t.toLowerCase().includes(q));
+    const d=document.createElement('div');d.className='ll '+l+(vis?'':' hidden');
+    let tx=esc(t);if(q&&vis)tx=tx.replace(new RegExp('('+eRe(q)+')','gi'),'<span class="lhlt">$1</span>');
+    d.innerHTML=`<span class="lnum">${n}</span><span class="lbadge">${l==='DEFAULT'?'—':l}</span><span class="ltxt">${tx}</span>`;
+    fr.appendChild(d);
+  });
+  c.innerHTML='';c.appendChild(fr);
+}
+function stats(){
+  const c={INFO:0,WARN:0,SEVERE:0,ERROR:0,DEBUG:0,CONFIG:0};
+  lines.forEach(l=>{if(c[l.l]!==undefined)c[l.l]++;});
+  document.getElementById('ci').textContent=c.INFO;document.getElementById('cw').textContent=c.WARN;
+  document.getElementById('cs').textContent=c.SEVERE;document.getElementById('ce').textContent=c.ERROR;
+  document.getElementById('cd').textContent=c.DEBUG;document.getElementById('cc').textContent=c.CONFIG;
+  document.getElementById('ct').textContent=lines.length;
+}
+function tog(btn){
+  const lv=btn.dataset.level;
+  if(lv==='ALL'){af=new Set(['ALL','INFO','WARN','SEVERE','ERROR','DEBUG','CONFIG']);document.querySelectorAll('.fb').forEach(b=>b.classList.remove('inactive'));}
+  else{af.delete('ALL');document.querySelector('.fb[data-level="ALL"]').classList.add('inactive');
+    if(af.has(lv)){af.delete(lv);btn.classList.add('inactive');}else{af.add(lv);btn.classList.remove('inactive');}
+    if(!af.size){af=new Set(['ALL','INFO','WARN','SEVERE','ERROR','DEBUG','CONFIG']);document.querySelectorAll('.fb').forEach(b=>b.classList.remove('inactive'));}
+  }render();
+}
+function clearAll(){lines=[];document.getElementById('paste').value='';document.getElementById('lo').innerHTML='<div class="empty">📋 Drop a file or paste logs to get started</div>';document.getElementById('sb').style.display='none';dz.style.display='block';af=new Set(['ALL','INFO','WARN','SEVERE','ERROR','DEBUG','CONFIG']);document.querySelectorAll('.fb').forEach(b=>b.classList.remove('inactive'));}
+</script></body></html>

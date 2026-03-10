@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>HTTP Replayer</title>
+<link rel="stylesheet" href="_base.css"></head>
+<body><div class="gap">
+<div><h1>🔁 HTTP Request Replayer</h1><p class="subtitle">Paste a raw HTTP request or cURL command and replay it</p></div>
+<div>
+  <label>Raw HTTP request or cURL command</label>
+  <textarea id="raw" style="min-height:160px" placeholder="GET /api/users HTTP/1.1&#10;Host: example.com&#10;Authorization: Bearer token&#10;&#10;or&#10;&#10;curl -X POST https://api.example.com/data -H 'Content-Type: application/json' -d '{&quot;a&quot;:1}'"></textarea>
+</div>
+<div class="row">
+  <button class="btn btn-primary" onclick="parseAndSend()">Parse &amp; Send ▶</button>
+  <button class="btn btn-secondary" onclick="copyToClipboard()">Copy Parsed</button>
+</div>
+<div><label>Parsed Request</label><div id="parsed" class="output-box" style="min-height:60px">Parsed request will show here…</div></div>
+<div><label>Response</label><div id="resp" class="output-box">Response will appear here…</div></div>
+</div>
+<script>
+let parsed=null;
+function parseRaw(raw){
+  if(raw.trim().startsWith('curl'))return parseCurl(raw);
+  const lines=raw.split('\n');const[method,path]=(lines[0]||'GET /').trim().split(' ');
+  const h={};let bs=-1;
+  for(let i=1;i<lines.length;i++){if(!lines[i].trim()){bs=i+1;break;}const[k,...v]=lines[i].split(':');if(k)h[k.trim()]=v.join(':').trim();}
+  const host=h['Host']||h['host')||'';
+  return{method:method||'GET',url:(host?'https://'+host:'')+(path||'/ ').trim(),headers:h,body:bs>0?lines.slice(bs).join('\n').trim():''};
+}
+function parseCurl(raw){
+  const r={method:'GET',url:'',headers:{},body:''};
+  const um=raw.match(/curl\s+(?:-[^\s]+\s+)*['"]?(https?:\/\/[^'"\s]+)/);if(um)r.url=um[1];
+  const mm=raw.match(/-X\s+([A-Z]+)/);if(mm)r.method=mm[1];
+  for(const m of raw.matchAll(/-H\s+['"]([^'"]+)['"]/g)){const[k,...v]=m[1].split(':');r.headers[k.trim()]=v.join(':').trim();}
+  const bm=raw.match(/-d\s+['"]([^'"]+)['"]/);if(bm)r.body=bm[1];
+  return r;
+}
+async function parseAndSend(){
+  parsed=parseRaw(document.getElementById('raw').value.trim());
+  document.getElementById('parsed').textContent=JSON.stringify(parsed,null,2);
+  const out=document.getElementById('resp');out.textContent='⏳ Sending…';
+  try{
+    const opts={method:parsed.method,headers:parsed.headers};
+    if(parsed.body&&!['GET','HEAD'].includes(parsed.method))opts.body=parsed.body;
+    const res=await fetch(parsed.url,opts);const txt=await res.text();
+    let disp=txt;try{disp=JSON.stringify(JSON.parse(txt),null,2);}catch(e){}
+    out.textContent=`HTTP ${res.status} ${res.statusText}\n\n${disp}`;
+    out.className='output-box '+(res.ok?'success':'error');
+  }catch(e){out.textContent='❌ '+e.message;out.className='output-box error';}
+}
+function copyToClipboard(){if(parsed)navigator.clipboard.writeText(JSON.stringify(parsed,null,2)).then(()=>alert('Copied!'));}
+</script></body></html>

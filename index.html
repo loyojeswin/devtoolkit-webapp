@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevToolkit</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+:root{--bg:#0f1117;--surface:#1a1d27;--surface2:#232636;--border:#2e3148;--accent:#6c63ff;--text:#e2e4f0;--muted:#7c82a0;--radius:10px;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;display:flex;height:100vh;overflow:hidden;}
+#sidebar{width:230px;min-width:230px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;}
+#sidebar-header{padding:20px 18px 14px;font-size:13px;font-weight:800;letter-spacing:1.5px;color:var(--accent);text-transform:uppercase;border-bottom:1px solid var(--border);}
+.nav-item{display:flex;align-items:center;gap:11px;padding:12px 18px;cursor:pointer;font-size:13.5px;color:var(--muted);border-left:3px solid transparent;transition:all .15s;text-decoration:none;}
+.nav-item:hover{color:var(--text);background:var(--surface2);}
+.nav-item.active{color:var(--accent);border-left-color:var(--accent);background:var(--surface2);font-weight:600;}
+.nav-icon{font-size:17px;width:22px;text-align:center;}
+#frame-wrap{flex:1;overflow:hidden;}
+iframe{width:100%;height:100%;border:none;}
+::-webkit-scrollbar{width:6px;}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+<nav id="sidebar">
+  <div id="sidebar-header">⚡ DevToolkit</div>
+  <a class="nav-item" href="#api-tester"     onclick="nav(this,'pages/api-tester.html')">    <span class="nav-icon">🚀</span> API Tester</a>
+  <a class="nav-item" href="#http-replayer"  onclick="nav(this,'pages/http-replayer.html')">  <span class="nav-icon">🔁</span> HTTP Replayer</a>
+  <a class="nav-item" href="#json-formatter" onclick="nav(this,'pages/json-formatter.html')"> <span class="nav-icon">📋</span> JSON Formatter</a>
+  <a class="nav-item" href="#regex-tester"   onclick="nav(this,'pages/regex-tester.html')">   <span class="nav-icon">🔍</span> Regex Tester</a>
+  <a class="nav-item" href="#sql-formatter"  onclick="nav(this,'pages/sql-formatter.html')">  <span class="nav-icon">🗄️</span> SQL Formatter</a>
+  <a class="nav-item" href="#log-viewer"     onclick="nav(this,'pages/log-viewer.html')">     <span class="nav-icon">🐱</span> Log Viewer</a>
+  <a class="nav-item" href="#text-diff"      onclick="nav(this,'pages/text-diff.html')">      <span class="nav-icon">📝</span> Text Diff</a>
+  <a class="nav-item" href="#color-tool"     onclick="nav(this,'pages/color-tool.html')">     <span class="nav-icon">🎨</span> Color Tool</a>
+</nav>
+<div id="frame-wrap"><iframe id="frame" src="pages/api-tester.html"></iframe></div>
+<script>
+const items = document.querySelectorAll('.nav-item');
+function nav(el, page) {
+  items.forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('frame').src = page;
+}
+// restore from hash on load
+const hashMap = {
+  '#api-tester':'pages/api-tester.html','#http-replayer':'pages/http-replayer.html',
+  '#json-formatter':'pages/json-formatter.html','#regex-tester':'pages/regex-tester.html',
+  '#sql-formatter':'pages/sql-formatter.html','#log-viewer':'pages/log-viewer.html',
+  '#text-diff':'pages/text-diff.html','#color-tool':'pages/color-tool.html'
+};
+window.addEventListener('load', () => {
+  const h = location.hash;
+  if (hashMap[h]) {
+    document.getElementById('frame').src = hashMap[h];
+    items.forEach(i => { i.classList.toggle('active', i.getAttribute('href') === h); });
+  } else { items[0].classList.add('active'); }
+});
+window.addEventListener('hashchange', () => {
+  const h = location.hash;
+  if (hashMap[h]) {
+    document.getElementById('frame').src = hashMap[h];
+    items.forEach(i => { i.classList.toggle('active', i.getAttribute('href') === h); });
+  }
+});
+</script>
+</body>
+</html>

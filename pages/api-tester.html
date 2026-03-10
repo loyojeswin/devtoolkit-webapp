@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>API Tester</title>
+<link rel="stylesheet" href="_base.css"></head>
+<body><div class="gap">
+<div><h1>🚀 REST API Tester</h1><p class="subtitle">Send HTTP requests — mini Postman in your browser</p></div>
+<div class="row">
+  <select id="method" style="width:110px;flex-shrink:0">
+    <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+  </select>
+  <input type="url" id="url" placeholder="https://api.example.com/endpoint" style="flex:1">
+  <button class="btn btn-primary" onclick="send()">Send ▶</button>
+  <button class="btn btn-secondary" onclick="clearForm()">Clear</button>
+</div>
+<div>
+  <label>Request Headers</label>
+  <div class="row">
+    <input type="text" id="hk" placeholder="Header name" style="flex:1">
+    <input type="text" id="hv" placeholder="Value" style="flex:1">
+    <button class="btn btn-secondary btn-sm" onclick="addH()">+ Add</button>
+  </div>
+  <div id="hlist" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"></div>
+</div>
+<div>
+  <label>Request Body</label>
+  <textarea id="body" placeholder='{"key":"value"}' style="min-height:90px"></textarea>
+</div>
+<div class="row">
+  <select id="auth" onchange="toggleAuth()" style="width:160px;flex-shrink:0">
+    <option value="">No Auth</option><option value="bearer">Bearer Token</option><option value="basic">Basic Auth</option>
+  </select>
+  <input type="text" id="authval" placeholder="Token or user:pass" style="flex:1;display:none">
+</div>
+<div id="meta" class="row" style="min-height:24px"></div>
+<div class="tabs">
+  <div class="tab active" onclick="stab('body',event)">Body</div>
+  <div class="tab" onclick="stab('respH',event)">Response Headers</div>
+  <div class="tab" onclick="stab('hist',event)">History</div>
+</div>
+<div id="tab-body" class="tab-panel active"><div id="out" class="output-box">Response will appear here…</div></div>
+<div id="tab-respH" class="tab-panel"><div id="respH" class="output-box">—</div></div>
+<div id="tab-hist" class="tab-panel"><div id="hist" style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto"></div></div>
+</div>
+<style>
+.hbadge{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 10px;display:flex;gap:8px;align-items:center;font-size:12px;}
+.hbadge .rm{cursor:pointer;color:var(--danger);}
+.sb{display:inline-flex;align-items:center;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;}
+.s2{background:#1b3a2b;color:#4caf80;}.s3{background:#2e2a14;color:#ffb347;}.s4,.s5{background:#2e1a1a;color:#ff5f5f;}
+.hitem{padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:12px;cursor:pointer;display:flex;gap:8px;align-items:center;}
+.hitem:hover{border-color:var(--accent);}
+.mGET{background:#1a3a2e;color:#4caf80}.mPOST{background:#2a1f3a;color:#b47aff}.mPUT{background:#2a2a14;color:#ffb347}.mDELETE{background:#2e1a1a;color:#ff5f5f}.mPATCH{background:#1a2a3a;color:#47b4ff}
+.mb{font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;}
+</style>
+<script>
+const hdrs={};let history=[];
+function addH(){const k=document.getElementById('hk').value.trim(),v=document.getElementById('hv').value.trim();if(!k)return;hdrs[k]=v;renderH();document.getElementById('hk').value='';document.getElementById('hv').value='';}
+function removeH(k){delete hdrs[k];renderH();}
+function renderH(){document.getElementById('hlist').innerHTML=Object.entries(hdrs).map(([k,v])=>`<div class="hbadge"><span>${k}: <b>${v}</b></span><span class="rm" onclick="removeH('${k.replace(/'/g,"\\'")}')">&times;</span></div>`).join('');}
+function toggleAuth(){document.getElementById('authval').style.display=document.getElementById('auth').value?'block':'none';}
+function stab(t,e){document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab-panel').forEach(x=>x.classList.remove('active'));e.target.classList.add('active');document.getElementById('tab-'+t).classList.add('active');}
+async function send(){
+  const method=document.getElementById('method').value,url=document.getElementById('url').value.trim();
+  if(!url)return alert('Enter a URL');
+  const body=document.getElementById('body').value.trim(),authType=document.getElementById('auth').value,authVal=document.getElementById('authval').value.trim();
+  const h={...hdrs};if(!h['Content-Type']&&body)h['Content-Type']='application/json';
+  if(authType==='bearer')h['Authorization']='Bearer '+authVal;
+  if(authType==='basic')h['Authorization']='Basic '+btoa(authVal);
+  const opts={method,headers:h};if(body&&!['GET','HEAD'].includes(method))opts.body=body;
+  const out=document.getElementById('out'),meta=document.getElementById('meta');
+  out.textContent='⏳ Sending…';meta.innerHTML='';
+  const t0=performance.now();
+  try{
+    const res=await fetch(url,opts);const el=Math.round(performance.now()-t0);
+    const cls=res.status<300?'2':res.status<400?'3':res.status<500?'4':'5';
+    meta.innerHTML=`<span class="sb s${cls}xx">${res.status} ${res.statusText}</span> <span style="font-size:12px;color:var(--muted)">${el}ms</span>`;
+    const txt=await res.text();let disp=txt;
+    if((res.headers.get('content-type')||''). includes('json')){try{disp=JSON.stringify(JSON.parse(txt),null,2);}catch(e){}}
+    out.textContent=disp;out.className='output-box '+(res.ok?'success':'error');
+    const rh=[];res.headers.forEach((v,k)=>rh.push(`${k}: ${v}`));document.getElementById('respH').textContent=rh.join('\n');
+    history.unshift({method,url,status:res.status,el,time:new Date().toLocaleTimeString()});
+    if(history.length>20)history.pop();renderHist();
+  }catch(e){out.textContent='❌ '+e.message;out.className='output-box error';}
+}
+function renderHist(){document.getElementById('hist').innerHTML=history.map((h,i)=>`<div class="hitem" onclick="loadH(${i})"><span class="mb m${h.method}">${h.method}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.url}</span><span style="color:var(--muted)">${h.status}·${h.el}ms·${h.time}</span></div>`).join('');}
+function loadH(i){const h=history[i];document.getElementById('method').value=h.method;document.getElementById('url').value=h.url;}
+function clearForm(){document.getElementById('url').value='';document.getElementById('body').value='';document.getElementById('out').textContent='Response will appear here…';document.getElementById('out').className='output-box';document.getElementById('meta').innerHTML='';}
+</script></body></html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>SQL Formatter</title>
+<link rel="stylesheet" href="_base.css">
+<style>.kw{color:#6c63ff;font-weight:700;}.str{color:#4caf80;}.cm{color:var(--muted);font-style:italic;}.num{color:#ffb347;}</style>
+</head>
+<body><div class="gap">
+<div><h1>🗄️ SQL Formatter</h1><p class="subtitle">Beautify and syntax-highlight SQL queries</p></div>
+<div class="col2">
+  <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+    <label>Input SQL</label>
+    <textarea id="inp" style="min-height:280px" placeholder="SELECT u.id, u.name FROM users u WHERE u.active = 1 ORDER BY u.name"></textarea>
+    <div class="row">
+      <button class="btn btn-primary btn-sm" onclick="fmt()">Format SQL</button>
+      <button class="btn btn-secondary btn-sm" onclick="mnf()">Minify</button>
+      <button class="btn btn-secondary btn-sm" onclick="cp()">Copy</button>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+    <label>Formatted Output</label>
+    <div id="out" class="output-box" style="min-height:280px;white-space:pre">Output here…</div>
+  </div>
+</div>
+</div>
+<script>
+const KW=['SELECT','FROM','WHERE','AND','OR','NOT','IN','IS','NULL','LIKE','BETWEEN','EXISTS','INSERT','INTO','VALUES','UPDATE','SET','DELETE','CREATE','TABLE','DROP','ALTER','ADD','COLUMN','JOIN','INNER','LEFT','RIGHT','FULL','OUTER','ON','AS','ORDER','BY','GROUP','HAVING','LIMIT','OFFSET','DISTINCT','COUNT','SUM','AVG','MIN','MAX','CASE','WHEN','THEN','ELSE','END','UNION','ALL','WITH','PRIMARY','KEY','FOREIGN','REFERENCES','INDEX','ASC','DESC'];
+function pretty(s){
+  s=s.replace(/\s+/g,' ').trim();
+  ['SELECT','FROM','WHERE','AND','OR','ORDER BY','GROUP BY','HAVING','LIMIT','LEFT JOIN','RIGHT JOIN','INNER JOIN','JOIN','UNION','INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','ON','WITH'].forEach(k=>{
+    s=s.replace(new RegExp('\\b'+k.replace(/ /g,'\\s+')+'\\b','gi'),'\n'+k);
+  });
+  return s.replace(/\n(AND|OR)\b/gi,'\n  $1').trim();
+}
+function hl(s){
+  return s.replace(/--[^\n]*/g,m=>`<span class="cm">${m}</span>`)
+    .replace(/'[^']*'/g,m=>`<span class="str">${m}</span>`)
+    .replace(/\b(\d+\.?\d*)\b/g,'<span class="num">$1</span>')
+    .replace(new RegExp('\\b('+KW.join('|')+')\\b','gi'),m=>`<span class="kw">${m.toUpperCase()}</span>`);
+}
+function fmt(){const v=document.getElementById('inp').value.trim();if(v)document.getElementById('out').innerHTML=hl(pretty(v));}
+function mnf(){document.getElementById('out').textContent=document.getElementById('inp').value.trim().replace(/\s+/g,' ');}
+function cp(){navigator.clipboard.writeText(document.getElementById('out').innerText).then(()=>alert('Copied!'));}
+</script></body></html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>JSON Formatter</title>
+<link rel="stylesheet" href="_base.css"></head>
+<body><div class="gap">
+<div><h1>📋 JSON Formatter / Validator</h1><p class="subtitle">Beautify, minify and validate JSON</p></div>
+<div class="col2">
+  <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+    <label>Input JSON</label>
+    <textarea id="inp" style="min-height:280px" oninput="autoCheck()" placeholder='{"name":"Jeswin","role":"dev"}'></textarea>
+    <div class="row">
+      <button class="btn btn-primary btn-sm" onclick="fmt()">Beautify</button>
+      <button class="btn btn-secondary btn-sm" onclick="mnf()">Minify</button>
+      <button class="btn btn-secondary btn-sm" onclick="val()">Validate</button>
+      <button class="btn btn-secondary btn-sm" onclick="cp()">Copy</button>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+    <label>Output <span id="st"></span></label>
+    <div id="out" class="output-box" style="min-height:280px">Formatted output…</div>
+  </div>
+</div>
+</div>
+<script>
+function fmt(){try{document.getElementById('out').textContent=JSON.stringify(JSON.parse(document.getElementById('inp').value.trim()),null,2);set('✅ Valid',1);}catch(e){set('❌ '+e.message,0);}}
+function mnf(){try{document.getElementById('out').textContent=JSON.stringify(JSON.parse(document.getElementById('inp').value.trim()));set('✅ Minified',1);}catch(e){set('❌ '+e.message,0);}}
+function val(){try{const p=JSON.parse(document.getElementById('inp').value.trim());set('✅ Valid — '+ck(p)+' keys',1);}catch(e){set('❌ '+e.message,0);}}
+function ck(o){if(typeof o!=='object'||!o)return 0;return Object.keys(o).length+Object.values(o).reduce((a,v)=>a+ck(v),0);}
+function set(m,ok){document.getElementById('st').innerHTML=`<span style="color:${ok?'var(--success)":'var(--danger)'};font-size:12px">${m}</span>`;}
+function autoCheck(){try{JSON.parse(document.getElementById('inp').value.trim());set('✅ Valid',1);}catch(e){if(document.getElementById('inp').value.trim())set('❌ '+e.message.split('\n')[0],0);}}
+function cp(){navigator.clipboard.writeText(document.getElementById('out').textContent).then(()=>alert('Copied!'));}
+</script></body></html>

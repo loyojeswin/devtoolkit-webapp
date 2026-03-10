@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Regex Tester</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+.rarea{font-family:var(--mono);font-size:13px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;min-height:110px;white-space:pre-wrap;word-break:break-all;line-height:1.7;outline:none;}
+.rh{background:rgba(108,99,255,.35);border-radius:3px;}
+</style>
+</head>
+<body><div class="gap">
+<div><h1>🔍 Regex Tester</h1><p class="subtitle">Live highlighting, group inspector, replacement preview</p></div>
+<div class="row">
+  <div style="flex:1"><label>Regular Expression</label><input type="text" id="pat" placeholder="e.g. \d{4}-\d{2}-\d{2}" oninput="run()"></div>
+  <div><label>Flags</label>
+    <div class="row" style="gap:8px;margin-top:6px">
+      <label style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" id="fg" checked onchange="run()"> g</label>
+      <label style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" id="fi" onchange="run()"> i</label>
+      <label style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" id="fm" onchange="run()"> m</label>
+    </div>
+  </div>
+</div>
+<div><label>Replacement (optional)</label><input type="text" id="rep" placeholder="Use $1, $2 for capture groups" oninput="run()"></div>
+<label>Test String <span id="cnt" style="color:var(--accent);font-size:12px"></span></label>
+<div id="disp" class="rarea" contenteditable="true" oninput="run()" spellcheck="false"></div>
+<div class="col2">
+  <div style="flex:1"><label>Match Groups</label><div id="grps" class="output-box" style="min-height:80px">—</div></div>
+  <div style="flex:1"><label>Replaced Output</label><div id="repl" class="output-box" style="min-height:80px">—</div></div>
+</div>
+<div>
+  <label>Quick Patterns</label>
+  <div class="row" style="gap:6px;flex-wrap:wrap">
+    <button class="btn btn-secondary btn-sm" onclick="qp('email')">Email</button>
+    <button class="btn btn-secondary btn-sm" onclick="qp('url')">URL</button>
+    <button class="btn btn-secondary btn-sm" onclick="qp('ip')">IP</button>
+    <button class="btn btn-secondary btn-sm" onclick="qp('date')">Date</button>
+    <button class="btn btn-secondary btn-sm" onclick="qp('phone')">Phone</button>
+    <button class="btn btn-secondary btn-sm" onclick="qp('uuid')">UUID</button>
+    <button class="btn btn-secondary btn-sm" onclick="qp('jwt')">JWT</button>
+  </div>
+</div>
+</div>
+<script>
+const QP={
+  email:{p:'[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}',t:'user@example.com or admin@company.org'},
+  url:{p:'https?:\\/\\/[\\w\\-]+(\\.[\\w\\-]+)+[/#?]?[^\\s]*',t:'Visit https://example.com/api?q=1'},
+  ip:{p:'\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b',t:'Server: 192.168.1.1 and 10.0.0.254'},
+  date:{p:'\\d{4}-\\d{2}-\\d{2}',t:'Dates: 2025-03-10 and 2024-12-31'},
+  phone:{p:'\\+?[\\d\\s\\-()]{10,}',t:'Call +91 98765 43210'},
+  uuid:{p:'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',t:'ID: 550e8400-e29b-41d4-a716-446655440000'},
+  jwt:{p:'eyJ[A-Za-z0-9_\\-]+\\.eyJ[A-Za-z0-9_\\-]+\\.[A-Za-z0-9_\\-]+',t:'Token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.abc'},
+};
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function run(){
+  const p=document.getElementById('pat').value,s=document.getElementById('disp').innerText,r=document.getElementById('rep').value;
+  const fl=(document.getElementById('fg').checked?'g':'')+( document.getElementById('fi').checked?'i':'')+( document.getElementById('fm').checked?'m':'');
+  if(!p){document.getElementById('disp').textContent=s;document.getElementById('cnt').textContent='';document.getElementById('grps').textContent='—';document.getElementById('repl').textContent='—';return;}
+  try{
+    const rxG=new RegExp(p,fl.includes('g')?fl:fl+'g');
+    const ms=[...s.matchAll(rxG)];
+    document.getElementById('cnt').textContent=ms.length+' match'+(ms.length!==1?'es':'');
+    let html='',last=0,m;const rx2=new RegExp(p,fl.includes('g')?fl:fl+'g');
+    while((m=rx2.exec(s))!==null){html+=esc(s.slice(last,m.index));html+=`<mark class="rh">${esc(m[0])}</mark>`;last=m.index+m[0].length;if(!fl.includes('g'))break;}
+    html+=esc(s.slice(last));document.getElementById('disp').innerHTML=html;
+    document.getElementById('grps').textContent=ms.length?ms.map((m,i)=>`Match ${i+1}: "${m[0]}"${m.slice(1).length?'\n  Groups: '+m.slice(1).map((g,j)=>`$${j+1}="${g||''}"`).join(', '):''}`).join('\n'):'No matches';
+    document.getElementById('repl').textContent=r?s.replace(new RegExp(p,fl),r):'—';
+  }catch(e){document.getElementById('cnt').textContent='❌ '+e.message;document.getElementById('disp').textContent=s;}
+}
+function qp(n){const q=QP[n];document.getElementById('pat').value=q.p;document.getElementById('disp').innerText=q.t;document.getElementById('fg').checked=true;run();}
+</script></body></html>
